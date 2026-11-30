@@ -5,11 +5,11 @@
 #this follow-up differs from the CNN config in its 60-epoch schedule and gradient accumulation
 
 
-name: unet_maxvit_in1k_60
+name: unet_maxvit_in21k_60
 
 model:
   arch: unet
-  encoder: maxvit_base_in1k       # tu-maxvit_base_tf_512, see models/builder.py
+  encoder: maxvit_base_in21k       # tu-maxvit_base_tf_512, see models/builder.py
   encoder_weights: true    # null to train from scratch
   in_channels: 2              # VV, VH
   classes: 2                  # not water / water
@@ -37,4 +37,4 @@ eval:
   split: val
 
 output:
-  dir: runs/unet_maxvit_in1k_60
+  dir: runs/unet_maxvit_in21k_60
