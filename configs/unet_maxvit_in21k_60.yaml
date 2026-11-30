@@ -22,7 +22,7 @@ data:
 
 train:
   epochs: 60
-  lr: 0.0003
+  lr: 0.0001
   weight_decay: 0.0001
   dice_weight: 1.0
   amp: true
