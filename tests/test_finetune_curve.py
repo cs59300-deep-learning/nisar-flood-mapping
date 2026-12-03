@@ -4,7 +4,7 @@ import pytest
 import torch
 
 from nisar_flood.datasets.nisar_chips import NisarChips
-from nisar_flood.experiments.finetune_curve import evaluate, fingerprint, lr_at, summarise
+from nisar_flood.experiments.finetune_curve import evaluate, finetune, fingerprint, lr_at, summarise
 from tests.test_nisar_chips import write_chip
 
 CFG = {"steps": 100, "warmup_steps": 10, "scheduler": "cosine"}
@@ -98,3 +98,44 @@ def test_fingerprint_ignores_settings_that_only_change_speed():
     cfg = sweep_cfg()
     cfg["data"]["workers"] = 8
     assert fingerprint(cfg) == fingerprint(sweep_cfg())
+
+
+def test_accumulation_is_in_the_fingerprint():
+    # Reusing a finished run after changing accumulation would report the wrong number.
+    cfg = sweep_cfg()
+    cfg["train"]["accum_steps"] = 2
+    assert fingerprint(cfg) != fingerprint(sweep_cfg())
+
+
+def test_absent_accumulation_matches_an_explicit_one():
+    cfg = sweep_cfg()
+    cfg["train"]["accum_steps"] = 1
+    assert fingerprint(cfg) == fingerprint(sweep_cfg())
+
+
+class CountingLoader:
+    """Yields fixed batches and records how many were consumed."""
+
+    def __init__(self, x, y):
+        self.x, self.y, self.taken = x, y, 0
+
+    def __iter__(self):
+        while True:
+            self.taken += 1
+            yield self.x, self.y
+
+
+def test_a_step_is_an_update_not_a_batch():
+    torch.manual_seed(0)
+    model = torch.nn.Conv2d(2, 2, 1)
+    x = torch.rand(1, 2, 4, 4)
+    y = torch.zeros(1, 4, 4, dtype=torch.long)
+    y[:, :2] = 1
+    cfg = {"steps": 5, "lr": 1e-3, "warmup_steps": 0, "scheduler": "none",
+           "dice_weight": 1.0, "accum_steps": 3}
+
+    loader = CountingLoader(x, y)
+    losses = finetune(model, loader, torch.device("cpu"), cfg)
+
+    assert len(losses) == 5, "one recorded loss per optimiser step, not per batch"
+    assert loader.taken == 15, "5 steps x 3 accumulated batches"

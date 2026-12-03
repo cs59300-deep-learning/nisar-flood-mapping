@@ -20,6 +20,12 @@ train:
   # seven times as many steps as n=5, and the curve would confound "more data"
   # with "more training". Every point on the curve gets the same number of steps.
   steps: 300
+  accum_steps: 2                          # batch_size x accum_steps is the effective batch.
+                                          # Both arms run 4 x 2. MaxViT does not fit batch 8
+                                          # on a T4, and the Dice term pools over one forward
+                                          # pass, so a true batch 8 for one arm and an
+                                          # accumulated batch for the other would not be the
+                                          # same loss.
   lr: 0.00005                             # an order below the 3e-4 used from scratch
   weight_decay: 0.0001
   dice_weight: 1.0
