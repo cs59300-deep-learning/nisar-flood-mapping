@@ -1,8 +1,9 @@
 # Finding: how much of the transfer gap can polarisation explain? (RQ3, #23)
 
-**Status: method implemented, results PENDING.** No numbers below have been
-measured yet. Fill the table from `reports/polarisation_ablation/results.json`
-after running the command in "Reproduce".
+**Status: method implemented and RQ1 input in hand; ablation results PENDING.**
+No ablation numbers below have been measured yet. Fill the table from
+`reports/polarisation_ablation/results.json` after running the Colab notebook
+`notebooks/04_polarisation_ablation_colab.ipynb`.
 
 ## Question
 
@@ -58,6 +59,21 @@ input) changes what the swap stands for. If HH goes to the VV slot and HV to the
 VH slot, the NISAR input is *not* a swap, and this result bounds polarisation
 sensitivity but is not a replica of the zero-shot condition.
 
+## Input from RQ1 (#22)
+
+Zero-shot NISAR per-chip mean water IoU, from `reports/zero_shot/zero_shot_results.json`
+on branch `22-rq1-zero-shot-eval` (commit `9bc07de`): **ResNet50 0.6675** (53 chips
+scored), MaxViT-base 0.7524. One granule, `N023_20260618`, 55 chips. RQ1 maps HH to
+the VV slot and HV to the VH slot, so the NISAR input is *not* a channel swap.
+
+**There is no positive transfer gap on this metric.** The ResNet50 baseline scored
+0.4291 on the Sentinel-1 test split (`reports/unet_resnet50_seed0/eval.json`), below
+its 0.6675 on NISAR. A share of the gap is undefined when the gap is not positive, so
+the result is reported as the swap drop itself, and the share is left blank. The NISAR
+set is 55 chips from one scene with excluded pixels and different label provenance, so
+the two scores are not like for like, and the comparison should not be read as NISAR
+being easier for the model.
+
 ## Results
 
 Sentinel-1 test split, `iou_water_per_chip_mean`. Seeds: PENDING.
@@ -69,8 +85,8 @@ Sentinel-1 test split, `iou_water_per_chip_mean`. Seeds: PENDING.
 | co_only | PENDING | PENDING |
 | cross_only | PENDING | PENDING |
 
-Gap to NISAR zero-shot (from RQ1): PENDING.
-Swap drop as a share of that gap: PENDING.
+Gap to NISAR zero-shot (from RQ1): not positive (Sentinel-1 test IoU is below 0.6675), so
+the share of the gap is undefined. Report the swap drop alone.
 
 Bolivia (15 chips, out-of-distribution): PENDING. Too few chips for a tight
 interval; report it, but do not lean on it.
@@ -82,7 +98,7 @@ nisar-flood polarisation-ablation \
     --checkpoint runs/unet_resnet50/seed0/best.pt \
                  runs/unet_resnet50/seed1/best.pt \
                  runs/unet_resnet50/seed2/best.pt \
-    --nisar-iou <zero-shot NISAR per-chip mean water IoU from RQ1>
+    --nisar-iou 0.6675
 ```
 
 Writes `reports/polarisation_ablation/results.json` and `per_chip.csv`.
