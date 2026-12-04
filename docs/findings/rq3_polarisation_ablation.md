@@ -1,9 +1,15 @@
 # Finding: how much of the transfer gap can polarisation explain? (RQ3, #23)
 
-**Status: method implemented and RQ1 input in hand; ablation results PENDING.**
-No ablation numbers below have been measured yet. Fill the table from
-`reports/polarisation_ablation/results.json` after running the Colab notebook
-`notebooks/04_polarisation_ablation_colab.ipynb`.
+**Status: ablation run complete (3 seeds, Sentinel-1 only).** Per-seed
+`results.json` and `per_chip.csv` are on the team Drive
+(`MyDrive/nisar_flood/reports/polarisation_ablation/`); the cross-seed summary is
+committed at `reports/polarisation_ablation/summary.json`.
+
+**Result in one line:** feeding the VV/VH model its channels swapped cuts test water
+IoU from 0.406 to 0.255, a drop of 0.147 (36%), so the model is clearly sensitive to
+polarisation identity. Because the swap is much harsher than the real VV to HH change
+and RQ1 found no positive transfer gap, this does not attribute any share of a NISAR
+loss to polarisation.
 
 ## Question
 
@@ -76,20 +82,50 @@ being easier for the model.
 
 ## Results
 
-Sentinel-1 test split, `iou_water_per_chip_mean`. Seeds: PENDING.
+Source models: three U-Net ResNet50 checkpoints (seeds 0, 1, 2; best epochs 71, 33,
+65). Metric `iou_water_per_chip_mean`. Test split (90 chips). "Drop" is the mean
+across the three seeds of the per-chip paired drop versus identity; the bracket is
+the range across seeds, not a confidence interval. The per-seed 95% chip-bootstrap
+intervals are in `results.json` on Drive.
 
-| arm | IoU | drop vs identity (95% CI) |
+| arm | IoU (mean of 3 seeds) | drop vs identity [min, max across seeds] |
 |---|---|---|
-| identity | PENDING | |
-| swap | PENDING | PENDING |
-| co_only | PENDING | PENDING |
-| cross_only | PENDING | PENDING |
+| identity (VV, VH) | 0.4063 | |
+| swap (VH, VV) | 0.2554 | +0.1470 [+0.0681, +0.2262] |
+| co_only (VV, VV) | 0.2354 | +0.1673 [+0.1003, +0.2294] |
+| cross_only (VH, VH) | 0.1296 | +0.2743 [+0.2732, +0.2756] |
 
-Gap to NISAR zero-shot (from RQ1): not positive (Sentinel-1 test IoU is below 0.6675), so
-the share of the gap is undefined. Report the swap drop alone.
+Bolivia (15 chips, out-of-distribution), same layout:
 
-Bolivia (15 chips, out-of-distribution): PENDING. Too few chips for a tight
-interval; report it, but do not lean on it.
+| arm | IoU | drop vs identity [min, max across seeds] |
+|---|---|---|
+| identity | 0.4142 | |
+| swap | 0.3633 | +0.0509 [-0.0202, +0.1788] |
+| co_only | 0.3984 | +0.0158 [-0.0399, +0.0970] |
+| cross_only | 0.1827 | +0.2315 [+0.2067, +0.2476] |
+
+Gap to NISAR zero-shot (RQ1, ResNet50 0.6675): not positive (Sentinel-1 test IoU is
+below it), so the share of the gap is undefined (`share_of_gap_swap` is null).
+
+## What it shows
+
+- **The model uses polarisation identity.** Swapping VV and VH loses about a third of
+  test IoU (0.406 to 0.255). Putting VH in both slots is worse (0.130), and putting VV
+  in both slots also costs 0.167, so the model relies on both channels, not VV alone.
+- **The swap effect varies a lot between seeds** (drop 0.07 to 0.23), while the
+  cross_only drop is nearly identical across seeds (0.273 to 0.276). Three seeds is
+  enough to say the drop is real on test, but not to pin down its size.
+- **Bolivia is inconclusive.** The swap drop there is 0.05 and its range crosses zero
+  (-0.02 to +0.18), on only 15 chips. The co_only drop is also small (0.016). Only
+  cross_only is clearly harmful.
+- **What it does not show.** The swap puts cross-pol where co-pol was expected, a far
+  larger change than VV to HH. RQ1 mapped HH to the VV slot and HV to the VH slot and
+  found no loss (0.6675 on NISAR), which is the benign direction, not a swap. So the
+  large swap drop is an upper-bound-style sensitivity signal and cannot be read as the
+  share of any NISAR transfer loss. There is no such loss to share on this metric.
+- **Checkpoint caveat.** These seeds are the team's trained checkpoints (identity
+  0.4063), not the Hugging Face seed-0 checkpoint RQ1 used (epoch 43). The two are close
+  but not identical weights.
 
 ## Reproduce
 
