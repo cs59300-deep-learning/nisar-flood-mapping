@@ -1,0 +1,140 @@
+{
+ "demo": false,
+ "code_commit": "6b3476c09410a37ef52a51589c94cf827eaeb024",
+ "branch": "main",
+ "checkpoints": {
+  "resnet50": {
+   "repo": "nisar-flood-mapping/unet-resnet50-sen1floods11",
+   "file": "seed0/best.pt",
+   "encoder": "resnet50",
+   "seed": 0,
+   "epoch": 43,
+   "val_per_chip_iou": 0.4219
+  },
+  "maxvit": {
+   "repo": "nisar-flood-mapping/unet-maxvit-sen1floods11",
+   "file": "seed0/best.pt",
+   "encoder": "maxvit_base",
+   "seed": 0,
+   "epoch": 46,
+   "val_per_chip_iou": 0.4519
+  }
+ },
+ "pols_evaluated": [
+  "HH",
+  "HV"
+ ],
+ "n_chips_evaluated": 55,
+ "n_chips_excluded": 0,
+ "channel_mapping": {
+  "HH": 0,
+  "HV": 1
+ },
+ "preprocessing": "preprocess_sar_db, window [-50, 1] dB -> [0, 1]",
+ "headline_metric": "iou_water_per_chip_mean",
+ "inference_precision": "float32",
+ "oracle_threshold_db": -12,
+ "dataset_repo": "nisar-flood-mapping/nisar-flood-masks-amazon",
+ "results": {
+  "resnet50": {
+   "overall": {
+    "iou_water": 0.8119274469922821,
+    "iou_not_water": 0.8956848038369057,
+    "miou": 0.8538061254145939,
+    "iou_water_per_chip_mean": 0.6674879659860635,
+    "n_chips_scored": 53,
+    "precision": 0.9663851478623707,
+    "recall": 0.8355244777701064,
+    "f1": 0.8962030442665296
+   },
+   "by_granule": {
+    "N023_20260618": {
+     "iou_water": 0.8119274469922821,
+     "iou_not_water": 0.8956848038369057,
+     "miou": 0.8538061254145939,
+     "iou_water_per_chip_mean": 0.6674879659860635,
+     "n_chips_scored": 53,
+     "precision": 0.9663851478623707,
+     "recall": 0.8355244777701064,
+     "f1": 0.8962030442665296
+    }
+   },
+   "by_regime": null
+  },
+  "maxvit": {
+   "overall": {
+    "iou_water": 0.8531595002380041,
+    "iou_not_water": 0.9105718796077564,
+    "miou": 0.8818656899228803,
+    "iou_water_per_chip_mean": 0.7524340994067787,
+    "n_chips_scored": 54,
+    "precision": 0.9214525787241902,
+    "recall": 0.9200726201753803,
+    "f1": 0.9207620824094543
+   },
+   "by_granule": {
+    "N023_20260618": {
+     "iou_water": 0.8531595002380041,
+     "iou_not_water": 0.9105718796077564,
+     "miou": 0.8818656899228803,
+     "iou_water_per_chip_mean": 0.7524340994067787,
+     "n_chips_scored": 54,
+     "precision": 0.9214525787241902,
+     "recall": 0.9200726201753803,
+     "f1": 0.9207620824094543
+    }
+   },
+   "by_regime": null
+  },
+  "otsu_HH": {
+   "overall": {
+    "iou_water": 0.7287009994294036,
+    "iou_not_water": 0.8020182062399793,
+    "miou": 0.7653596028346914,
+    "iou_water_per_chip_mean": 0.7016457061637503,
+    "n_chips_scored": 55,
+    "precision": 0.7681527271245799,
+    "recall": 0.9341599249484479,
+    "f1": 0.8430619287776517
+   },
+   "by_granule": {
+    "N023_20260618": {
+     "iou_water": 0.7287009994294036,
+     "iou_not_water": 0.8020182062399793,
+     "miou": 0.7653596028346914,
+     "iou_water_per_chip_mean": 0.7016457061637503,
+     "n_chips_scored": 55,
+     "precision": 0.7681527271245799,
+     "recall": 0.9341599249484479,
+     "f1": 0.8430619287776517
+    }
+   },
+   "by_regime": null
+  },
+  "oracle_threshold_HH": {
+   "overall": {
+    "iou_water": 0.8623788031029688,
+    "iou_not_water": 0.9176378404169913,
+    "miou": 0.89000832175998,
+    "iou_water_per_chip_mean": 0.7388758887640791,
+    "n_chips_scored": 55,
+    "precision": 0.9364254750192104,
+    "recall": 0.9160087804810915,
+    "f1": 0.9261046159525999
+   },
+   "by_granule": {
+    "N023_20260618": {
+     "iou_water": 0.8623788031029688,
+     "iou_not_water": 0.9176378404169913,
+     "miou": 0.89000832175998,
+     "iou_water_per_chip_mean": 0.7388758887640791,
+     "n_chips_scored": 55,
+     "precision": 0.9364254750192104,
+     "recall": 0.9160087804810915,
+     "f1": 0.9261046159525999
+    }
+   },
+   "by_regime": null
+  }
+ }
+}
