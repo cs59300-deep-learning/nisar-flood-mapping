@@ -1,9 +1,10 @@
 # Finding: how much of the transfer gap can polarisation explain? (RQ3, #23)
 
-**Status: ablation run complete (3 seeds, Sentinel-1 only).** Per-seed
-`results.json` and `per_chip.csv` are on the team Drive
-(`MyDrive/nisar_flood/reports/polarisation_ablation/`); the cross-seed summary is
-committed at `reports/polarisation_ablation/summary.json`.
+**Status: complete.** Two runs are reported. The three-seed run below measures how
+much the swap drop varies between checkpoints. A second run, added afterwards, uses
+the same Hugging Face `seed0/best.pt` checkpoints as RQ1 (#22) and RQ2 (#24), so all
+three research questions are anchored to the same weights; its raw output is
+committed at `reports/polarisation_ablation/hf_resnet50/` and `hf_maxvit/`.
 
 **Result in one line:** feeding the VV/VH model its channels swapped cuts test water
 IoU from 0.406 to 0.255, a drop of 0.147 (36%), so the model is clearly sensitive to
@@ -126,6 +127,81 @@ below it), so the share of the gap is undefined (`share_of_gap_swap` is null).
 - **Checkpoint caveat.** These seeds are the team's trained checkpoints (identity
   0.4063), not the Hugging Face seed-0 checkpoint RQ1 used (epoch 43). The two are close
   but not identical weights.
+
+## The linked run: the checkpoints RQ1 and RQ2 use
+
+The three-seed run above uses checkpoints retrained for this experiment. RQ1 and RQ2
+both use `seed0/best.pt` from the Hugging Face repositories, so the ablation was run
+again on those exact weights. Both arms reproduce their published Sentinel-1 scores
+to four decimals — ResNet50 0.4291 and 0.4633, MaxViT 0.4434 and 0.4503, matching
+`reports/unet_resnet50_seed0/eval.json` and `reports/unet_maxvit_seed0/eval.json` —
+which confirms the whole chain is on one set of weights.
+
+Test split, 87 chips paired, 95% chip-bootstrap intervals:
+
+| arm | ResNet50 | drop | MaxViT | drop |
+|---|---|---|---|---|
+| identity (VV, VH) | 0.4291 | | 0.4434 | |
+| swap (VH, VV) | 0.1270 | +0.2992 [+0.245, +0.352] | 0.1795 | +0.2554 [+0.203, +0.306] |
+| co_only (VV, VV) | 0.1521 | +0.2734 [+0.224, +0.323] | **0.3220** | **+0.1101 [+0.075, +0.146]** |
+| cross_only (VH, VH) | 0.1255 | +0.3007 [+0.247, +0.354] | 0.1785 | +0.2565 [+0.205, +0.307] |
+
+Bolivia, 15 chips:
+
+| arm | ResNet50 | drop | MaxViT | drop |
+|---|---|---|---|---|
+| identity | 0.4633 | | 0.4503 | |
+| swap | 0.1755 | +0.2877 [+0.168, +0.415] | 0.1802 | +0.2701 [+0.154, +0.389] |
+| co_only | 0.2510 | +0.2123 [+0.113, +0.322] | 0.2868 | +0.1636 [+0.081, +0.257] |
+| cross_only | 0.1724 | +0.2909 [+0.171, +0.419] | 0.2055 | +0.2448 [+0.129, +0.369] |
+
+### What the linked run adds
+
+- **The Hugging Face checkpoint is about twice as polarisation-dependent as the three
+  retrained ones.** Its swap drop is 0.2992 against their 0.1470. It also scores
+  higher (0.4291 against 0.4063), so the better checkpoint is the more brittle one.
+  Any single-checkpoint statement about polarisation sensitivity should be read with
+  that in mind.
+
+- **MaxViT survives on co-pol alone; ResNet50 does not.** Fed VV in both slots,
+  MaxViT keeps 0.3220 of 0.4434, a loss of 25%. ResNet50 falls to 0.1521 of 0.4291,
+  a loss of 64%. Under the swap the two are alike, so the difference is specifically
+  about needing the cross-polarised channel, not about polarisation order.
+
+- **That is a candidate mechanism for RQ1.** NISAR land mode is HH/HV and only four
+  of the eight granules carry HV (`docs/methods.md`). A model that degrades by a
+  quarter rather than two thirds when the cross-pol channel is uninformative is the
+  one that should transfer better, and MaxViT is indeed 0.076 ahead of ResNet50
+  zero-shot on NISAR (0.7086 against 0.6326 on the 20 RQ2 test chips). This is a
+  consistent explanation, not a demonstration: both are single checkpoints, and the
+  ablation is on Sentinel-1 while the transfer result is on NISAR.
+
+- **The share of the gap is undefined for both arms**, as before: identity 0.4291 and
+  0.4434 are below the NISAR zero-shot scores of 0.6675 and 0.7524.
+
+### Reproduce the linked run
+
+```bash
+nisar-flood polarisation-ablation --checkpoint runs/unet_resnet50/seed0/best.pt \
+    --root data/sen1floods11 --nisar-iou 0.6675 \
+    --out reports/polarisation_ablation/hf_resnet50
+
+nisar-flood polarisation-ablation --checkpoint runs/unet_maxvit/seed0/best.pt \
+    --root data/sen1floods11 --nisar-iou 0.7524 \
+    --out reports/polarisation_ablation/hf_maxvit
+```
+
+Both checkpoints come from the Hub:
+`hf download nisar-flood-mapping/unet-resnet50-sen1floods11 seed0/best.pt` and the
+MaxViT equivalent.
+
+## Where this sits
+
+- **RQ1, zero-shot (#22)** — `reports/zero_shot/`. Supplies the NISAR scores above
+  and the finding that there is no transfer gap.
+- **RQ2, the fine-tuning curve (#24)** — `reports/rq2_finetune_resnet50/` and
+  `reports/rq2_finetune_maxvit/`. Its n=0 points are the same zero-shot numbers on
+  the 20 held-out chips.
 
 ## Reproduce
 
