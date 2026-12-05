@@ -13,7 +13,7 @@ Thirteen runs, 18 GPU-minutes in total on a T4.
 | `curve.png` | the curve with error bars |
 | `run_n{n}_seed{s}.json` | one run: metrics, the chips it trained on, per-chip IoU |
 
-Reproduced end to end by `notebooks/05_rq2_finetune_resnet50.ipynb`, which is
+Reproduced end to end by `notebooks/07_rq2_finetune_resnet50.ipynb`, which is
 committed with its outputs.
 
 ## Results
@@ -66,6 +66,24 @@ points claw precision back without losing recall.
 - **"N chips recover X% of the gap"** is not stated here. The gap is the source
   model's Sentinel-1 score minus its zero-shot NISAR score, and the second term is
   #22's to report.
+
+## Where this sits
+
+This is one of three measurements on the same 55 hand-labelled chips, the same
+checkpoints and the same metric, so the numbers can be read together:
+
+- **RQ1, zero-shot (#22)** — `reports/zero_shot/`. Both source models on NISAR with
+  no adaptation, against an Otsu threshold and a label-tuned dB threshold. Its
+  per-chip scores restricted to the 20 test chips reproduce this curve's n=0 point
+  exactly: 0.6326 for ResNet50 and 0.7085 for MaxViT.
+- **RQ3, polarisation (#23)** — `reports/polarisation_ablation/`. How much of the
+  channel information the source model actually uses, measured on Sentinel-1 alone
+  by permuting VV and VH.
+
+The three share one finding that was not expected: **there is no transfer gap.**
+Every zero-shot NISAR score is well above the same checkpoint's Sen1Floods11 test
+score, so "recover X% of the gap" has no denominator. The quantity this curve
+reports instead is the gain over the unadapted model on the same chips.
 
 ## Reproducing
 
