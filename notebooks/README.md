@@ -16,7 +16,9 @@ so a run's numbers can be read without re-running it.
 | `08_rq2_finetune_maxvit.ipynb` | RQ2 fine-tuning curve, transformer arm (#24) |
 
 The numbering follows the order of the pipeline: source models, then labels,
-then the three research questions. Notebooks 07 and 08 are the same notebook
+then the three research questions. The table is the agreed scheme for the
+whole project, so a notebook may be listed here before the branch that adds it
+has merged. Notebooks 07 and 08 are the same notebook
 with a different arm selected in section 5, each committed with the outputs of
 its own run.
 
