@@ -1,0 +1,99 @@
+{
+  "note": "Derived from per_chip.csv. The headline table in zero_shot_results.json averages each method over the chips it could score (53, 54, 55 and 55), so those means are over different chip sets. The figures here are restricted to the chips every method could score, which is what a comparison between methods needs.",
+  "n_chips_common": 53,
+  "n_chips_total": 55,
+  "oracle_threshold_db": -12,
+  "per_method": {
+    "resnet50": {
+      "unpaired_mean": 0.6674879659860635,
+      "unpaired_n": 53,
+      "paired_mean": 0.6674879659860635,
+      "paired_ci": [
+        0.5818122483241143,
+        0.747972143960213
+      ],
+      "paired_n": 53,
+      "test20_mean": 0.63263893658374,
+      "test20_n": 20
+    },
+    "maxvit": {
+      "unpaired_mean": 0.7524340994067787,
+      "unpaired_n": 54,
+      "paired_mean": 0.7666309692069065,
+      "paired_ci": [
+        0.6942007569143535,
+        0.8286896984455158
+      ],
+      "paired_n": 53,
+      "test20_mean": 0.7085485568861386,
+      "test20_n": 20
+    },
+    "otsu_HH": {
+      "unpaired_mean": 0.7016457061637503,
+      "unpaired_n": 55,
+      "paired_mean": 0.7281229026227599,
+      "paired_ci": [
+        0.6445188042044286,
+        0.8017113595354164
+      ],
+      "paired_n": 53,
+      "test20_mean": 0.6605288640367439,
+      "test20_n": 20
+    },
+    "oracle_threshold_HH": {
+      "unpaired_mean": 0.7388758887640791,
+      "unpaired_n": 55,
+      "paired_mean": 0.7667579977740443,
+      "paired_ci": [
+        0.6986959796177383,
+        0.8267645961897936
+      ],
+      "paired_n": 53,
+      "test20_mean": 0.7195476125604069,
+      "test20_n": 20
+    }
+  },
+  "paired_differences": {
+    "maxvit - resnet50": {
+      "mean": 0.09914300322084293,
+      "ci": [
+        0.05644658114593255,
+        0.14677038201504045
+      ],
+      "excludes_zero": true
+    },
+    "maxvit - otsu_HH": {
+      "mean": 0.038508066584146655,
+      "ci": [
+        0.0014521009481010417,
+        0.08450391358954923
+      ],
+      "excludes_zero": true
+    },
+    "resnet50 - otsu_HH": {
+      "mean": -0.0606349366366963,
+      "ci": [
+        -0.10525326698158564,
+        -0.018816422543469016
+      ],
+      "excludes_zero": true
+    },
+    "oracle_threshold_HH - resnet50": {
+      "mean": 0.09927003178798059,
+      "ci": [
+        0.06183866646828845,
+        0.14305007181522988
+      ],
+      "excludes_zero": true
+    },
+    "oracle_threshold_HH - maxvit": {
+      "mean": 0.00012702856713766016,
+      "ci": [
+        -0.012016063803416051,
+        0.012650882261726596
+      ],
+      "excludes_zero": false
+    }
+  },
+  "test20_note": "test20_mean restricts to the 20 held-out chips of data/labels/rq2_splits.json, the set the RQ2 curve (#24) is scored on."
+}
