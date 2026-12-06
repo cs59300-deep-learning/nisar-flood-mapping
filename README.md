@@ -141,3 +141,18 @@ Research-Based Course Project\
 > **Measure how well existing flood AI transfers to NISAR, identify
 > where it fails, and determine how much NISAR data is needed to make it
 > work.**
+
+## Demo app
+
+An interactive flood-mapping tool (no code needed). From the repo root:
+
+```bash
+pip install -r requirements.txt
+streamlit run src/nisar_flood/app/streamlit_app.py     # or: nisar-flood app
+```
+
+Open http://localhost:8501. Pages: **Flood Map** (date, chip and model, overlay on a
+basemap), **Compare + Export** (backscatter / prediction / hand label, GeoTIFF and
+summary downloads), **Transfer Results**, **Ground Truth**, **About**. It runs on CPU. A
+checkpoint is used if `runs/**/best.pt` exists or `NISAR_FLOOD_CKPT` points at one;
+otherwise the dB-threshold baseline is available.
