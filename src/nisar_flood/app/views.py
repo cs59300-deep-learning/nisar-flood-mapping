@@ -83,6 +83,27 @@ def pending(msg: str):
     st.markdown(f"<div class='pending'>⏳ {msg}</div>", unsafe_allow_html=True)
 
 
+@st.cache_data(show_spinner=False)
+def get_water_fractions() -> dict:
+    return data.label_water_fractions()
+
+
+def default_chip_index(options: list[str]) -> int:
+    """Open on the chip with the most labelled water.
+
+    Chip ids sort alphabetically, and the first hand-labelled one happens to
+    hold no water at all, so the app opened on an empty map. Five of the 55
+    labelled chips are effectively dry.
+    """
+    if not options:
+        return 0
+    fractions = get_water_fractions()
+    if not fractions:
+        return 0
+    best = max(options, key=lambda c: fractions.get(c, -1.0))
+    return options.index(best) if fractions.get(best, 0.0) > 0 else 0
+
+
 # =========================================================================== sidebar
 def sidebar_controls() -> Selection | None:
     chips, granules = get_chips_table(), get_granules()
@@ -100,8 +121,9 @@ def sidebar_controls() -> Selection | None:
 
     only_gold = st.sidebar.checkbox("Only hand-labelled chips ★", value=True, key="gold_only")
     pool = on_date[on_date["labelled"]] if only_gold and on_date["labelled"].any() else on_date
+    options = pool["chip_id"].tolist()
     chip_id = st.sidebar.selectbox(
-        f"Chip ({len(pool)} available)", pool["chip_id"].tolist(), key="chip",
+        f"Chip ({len(pool)} available)", options, key="chip", index=default_chip_index(options),
         format_func=lambda c: c + (" ★" if c in set(on_date[on_date["labelled"]]["chip_id"]) else ""))
 
     st.sidebar.markdown("##### Model")
@@ -329,43 +351,73 @@ def transfer_results(sel: Selection | None):
         pending("No `reports/*/eval.json` found.")
 
     # ---- RQ1..RQ3 result files
-    zs = data.read_json(data.REPORTS / "transfer" / "zero_shot.json")
-    ft = data.read_json(data.REPORTS / "transfer" / "finetune_curve.json")
-    pol = data.read_json(data.REPORTS / "transfer" / "polarisation_ablation.json")
+    zs = data.zero_shot_results()
+    ft = data.rq2_curves()
+    pol = data.polarisation_results()
 
-    st.subheader("RQ1 · Zero-shot gap on NISAR")
+    st.subheader("RQ1 · Zero-shot transfer to NISAR")
     if zs:
-        z = pd.DataFrame(zs["runs"])
-        st.dataframe(z, hide_index=True, width="stretch")
-        long = z.melt("model", var_name="regime", value_name="IoU")
-        st.altair_chart(alt.Chart(long).mark_bar().encode(
-            x=alt.X("regime:N", title=None), y=alt.Y("IoU:Q", scale=alt.Scale(domain=[0, 1])),
-            color="model:N", xOffset="model:N").properties(height=260), width="stretch")
+        chart = alt.Chart(zs["table"]).mark_bar().encode(
+            x=alt.X("IoU:Q", scale=alt.Scale(domain=[0, 1]), title="water IoU, per-chip mean"),
+            y=alt.Y("method:N", sort=None, title=None),
+            color=alt.Color("learned:N", title="deep model",
+                            scale=alt.Scale(domain=[True, False], range=["#2E8B9A", "#E07A3F"])),
+        ).properties(height=200)
+        err = alt.Chart(zs["table"]).mark_errorbar(color="#46525F").encode(
+            x="low:Q", x2="high:Q", y=alt.Y("method:N", sort=None))
+        st.altair_chart(chart + err, width="stretch")
+        st.dataframe(zs["table"][["method", "IoU", "low", "high"]], hide_index=True, width="stretch")
+        gap = zs["differences"].get("maxvit - resnet50", {})
+        st.caption(
+            f"Paired over the {zs['n_common']} of {zs['n_total']} chips every method scored; bars are "
+            "95% chip-bootstrap intervals. **There is no transfer gap** — both models score far above "
+            "their own Sentinel-1 test scores (0.4291 and 0.4434). The NISAR chips are about 38% water "
+            "against 12.5% in Sen1Floods11, so the scene is likely easier and the two are not "
+            "comparable. A plain tuned threshold ties the best model, so a deep model is not required "
+            "for open water here."
+            + (f" MaxViT − ResNet50 = {gap['mean']:+.4f}, interval "
+               f"[{gap['ci'][0]:.3f}, {gap['ci'][1]:.3f}]." if gap else "")
+        )
     else:
-        pending("Zero-shot NISAR IoU is pending (issue #22). Expected file: `reports/transfer/zero_shot.json`.")
-        st.caption("Hypothesis H1: open water transfers; flooded forest breaks, because L-band reaches water "
-                   "under trees (double bounce) and C-band does not.")
+        pending("Zero-shot results not found. Expected `reports/zero_shot/paired_comparison.json`.")
 
-    st.subheader("RQ2 · How many labelled NISAR chips close the gap?")
-    if ft:
-        pts = pd.concat([pd.DataFrame(r["points"]).assign(model=r["model"]) for r in ft["runs"]])
-        pts["lo"], pts["hi"] = pts["mean"] - pts["std"], pts["mean"] + pts["std"]
-        base = alt.Chart(pts).encode(x=alt.X("n:Q", title="labelled NISAR chips"), color="model:N")
-        st.altair_chart(base.mark_line(point=True).encode(y=alt.Y("mean:Q", title="water IoU")) +
-                        base.mark_errorbar().encode(y="lo:Q", y2="hi:Q"), width="stretch")
+    st.subheader("RQ2 · How many labelled NISAR chips are needed?")
+    if ft is not None:
+        base = alt.Chart(ft).encode(x=alt.X("n:Q", title="labelled NISAR chips"),
+                                    color=alt.Color("model:N", title=None))
+        st.altair_chart(
+            base.mark_line(point=True).encode(
+                y=alt.Y("mean:Q", title="water IoU", scale=alt.Scale(zero=False)))
+            + base.mark_errorbar().encode(y="lo:Q", y2="hi:Q"),
+            width="stretch")
+        st.dataframe(ft[["model", "n", "mean", "std", "n_seeds"]], hide_index=True, width="stretch")
+        st.caption(
+            "Three seeds per point, scored on the same 20 held-out chips, each point trained for the "
+            "same fixed 300 optimiser steps so the curve does not confound more data with more "
+            "training. Five chips give most of the CNN's total gain, and MaxViT with no NISAR labels "
+            "matches ResNet50 with ten. The subsets are stratified by water fraction but **not** "
+            "spatially blocked, so overlapping chips can straddle the split: read the curve as "
+            "optimistic and the intervals as too narrow.")
     else:
-        pending("Fine-tuning curve is pending (issue #24). Expected file: `reports/transfer/finetune_curve.json`.")
+        pending("Fine-tuning curves not found. Expected `reports/rq2_finetune_*/curve.json`.")
         st.caption(f"The gold set that fine-tuning draws from has {int(get_chips_table()['labelled'].sum())} "
                    "labelled chips on this machine.")
 
     st.subheader("RQ3 · Wavelength or polarisation?")
     if pol:
-        a, b, c = st.columns(3)
-        with a: card("Sentinel-1 IoU", f"{pol['baseline_iou']:.3f}")
-        with b: card("Channel-permuted IoU", f"{pol['permuted_iou']:.3f}")
-        with c: card("Gap from polarisation", f"{pol['share_of_gap']:.0%}")
+        st.dataframe(pol["table"], hide_index=True, width="stretch")
+        st.caption(
+            f"Channel permutation on the Sentinel-1 test split, mean of {pol['n_checkpoints']} "
+            "retrained ResNet50 seeds. Sensor, wavelength, region and radiometry are all held fixed, "
+            "so this isolates polarisation identity — it does **not** separate wavelength, which was "
+            "never isolated. The swap puts cross-pol where the model expects co-pol, which is harsher "
+            "than the real VV→HH change, so it bounds sensitivity rather than estimating it. With no "
+            "positive gap to divide, no share of a NISAR loss is attributed to polarisation."
+            + (" Both published checkpoints are compared in "
+               "`docs/findings/rq3_polarisation_ablation.md`, where MaxViT keeps 73% of its IoU on "
+               "co-pol alone against ResNet50's 35%." if pol["has_finding_doc"] else ""))
     else:
-        pending("Band-swap ablation is pending (issue #23). Expected file: `reports/transfer/polarisation_ablation.json`.")
+        pending("Polarisation ablation not found. Expected `reports/polarisation_ablation/summary.json`.")
 
     # ---- live scoring on gold chips (real, computed here)
     st.subheader("Live: score the selected model on the hand-labelled NISAR chips")
@@ -492,16 +544,23 @@ Instructor Dr. Zesheng Chen · Varun Teja Chundru, Nidhi Musale, Yashada Ajit Te
 """)
     a, b = st.columns(2)
     with a.container(border=True):
-        st.markdown("#### Why we expect a gap")
+        st.markdown("#### Why we expected a gap, and what we found")
         st.write("Sentinel-1 is **C-band** (~5.6 cm): it bounces off the canopy, so flooded forest looks like dry "
-                 "forest. NISAR is **L-band** (~24 cm): it reaches the water under the trees and double-bounces "
-                 "off trunks, so flooded forest looks *bright*. Open water is dark in both. A rule that finds "
-                 "dark pixels finds rivers and misses flooded forest.")
+                 "forest. NISAR is **L-band** (~24 cm): it should reach the water under the trees and double-bounce "
+                 "off trunks, making flooded forest *bright*. That premise chose the study area.  \n\n"
+                 "It did not hold here. Pixels labelled suspected flooded vegetation sit only **1.58 dB** above "
+                 "dry land in HH, with overlapping spreads, and both models call them dry. There is also **no "
+                 "positive transfer gap**: both arms score higher on NISAR than on their own Sentinel-1 test "
+                 "split, on a scene that is about 38% water against 12.5%.")
     with b.container(border=True):
         st.markdown("#### The three questions")
-        st.write("**RQ1** How big is the zero-shot gap, for open water and flooded forest?  \n"
-                 "**RQ2** How many labelled NISAR chips recover it (0 / 10 / 25 / all)?  \n"
-                 "**RQ3** How much of the gap is wavelength, and how much polarisation (VV/VH vs HH/HV)?")
+        st.write("**RQ1** How big is the zero-shot gap? *(Answered: there is none — see Transfer Results.)*  \n"
+                 "**RQ2** How many labelled NISAR chips are needed (0 / 5 / 10 / 20 / 35)?  \n"
+                 "**RQ3** How much is wavelength, and how much polarisation (VV/VH vs HH/HV)?  \n\n"
+                 "RQ1 was posed for open water *and* flooded forest separately. Only open water was scored: "
+                 "class 2 cannot be confirmed from radar alone and no reference layer verifies it, so it is "
+                 "excluded from every metric. RQ3 bounds polarisation within Sentinel-1; wavelength was never "
+                 "isolated.")
     st.markdown("#### How to read the maps")
     st.markdown("""
 - **Data:** NISAR L2 GCOV, path 68 / frame 90, 8 granules from 18 Jun to 22 Sep 2026, cut into 512 × 512 px
@@ -514,8 +573,13 @@ Instructor Dr. Zesheng Chen · Varun Teja Chundru, Nidhi Musale, Yashada Ajit Te
     st.markdown("""
 - NISAR granules are **PROVISIONAL** products; values may change on reprocessing.
 - Hand labels under the canopy are noisy; annotators agree at 0.827 IoU, which caps any score.
-- Sen1Floods11 is σ⁰ and NISAR GCOV is γ⁰, and the source model saw VV/VH while NISAR gives HH/HV. All three
-  add to the gap, which is why RQ3 is an experiment and not a footnote.
+- Sen1Floods11 is σ⁰ and NISAR GCOV is γ⁰, the source model saw VV/VH while NISAR gives HH/HV, and the region
+  changes too. The two sets of scores are **not comparable**, which is why no gap is quoted.
+- RQ2 splits are stratified by water fraction but **not spatially blocked**. Chips are 512 px at stride 400, so
+  neighbours overlap and can straddle train and test: the curve is optimistic and its intervals too narrow.
+- One source training seed per arm, not the three planned, so the 0.014 difference between the arms on
+  Sen1Floods11 is not interpretable.
+- No hypotheses or thresholds were stated before results were seen; everything here is exploratory.
 - The map overlay is placed by the chip's lat/lon bounding box, so it can be a few pixels off at the corners.
 - This is a research demo, **not an operational flood warning**.
 """)

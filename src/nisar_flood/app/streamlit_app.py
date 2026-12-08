@@ -48,10 +48,19 @@ st.sidebar.divider()
 needs_chip = PAGES[page][1] or page == "Transfer Results"
 sel = views.sidebar_controls() if needs_chip else None
 
+# Each branch is a statement, not a bare conditional expression: Streamlit's
+# magic display renders the value of a bare expression, which printed the
+# functions' None under every page.
 if page == "Flood Map":
-    views.flood_map(sel) if sel else st.info("Choose a date that has chips in the sidebar.")
+    if sel:
+        views.flood_map(sel)
+    else:
+        st.info("Choose a date that has chips in the sidebar.")
 elif page == "Compare + Export":
-    views.compare_export(sel) if sel else st.info("Choose a date that has chips in the sidebar.")
+    if sel:
+        views.compare_export(sel)
+    else:
+        st.info("Choose a date that has chips in the sidebar.")
 elif page == "Transfer Results":
     views.transfer_results(sel)
 elif page == "Ground Truth":

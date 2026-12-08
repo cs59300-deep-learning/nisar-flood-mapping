@@ -129,3 +129,132 @@ def find_checkpoints() -> list[Path]:
             seen.add(p.resolve())
             unique.append(p)
     return unique
+
+
+# --------------------------------------------------------------------- results
+# The RQ result files each have their own layout and live in their own
+# directory, so each reader below returns a plain frame the views can draw
+# without knowing where the numbers came from. Returning None means the file is
+# absent on this machine, which the page reports as pending.
+ZERO_SHOT_DIR = REPORTS / "zero_shot"
+RQ2_DIRS = {"resnet50": REPORTS / "rq2_finetune_resnet50",
+            "maxvit": REPORTS / "rq2_finetune_maxvit"}
+POLARISATION_FINDING = ROOT / "docs" / "findings" / "rq3_polarisation_ablation.md"
+
+METHOD_LABELS = {
+    "resnet50": "U-Net + ResNet50",
+    "maxvit": "U-Net + MaxViT",
+    "otsu_HH": "Otsu threshold on HH (no model)",
+    "oracle_threshold_HH": "dB threshold tuned on these labels",
+}
+
+
+def zero_shot_results() -> dict | None:
+    """RQ1 (#22). Paired means over the chips every method scored, with intervals.
+
+    The headline table in zero_shot_results.json averages each method over the
+    chips it could score (53 to 55), so those means are over different chip
+    sets. paired_comparison.json restricts to the common chips, which is what a
+    comparison between methods needs.
+    """
+    paired = read_json(ZERO_SHOT_DIR / "paired_comparison.json")
+    headline = read_json(ZERO_SHOT_DIR / "zero_shot_results.json")
+    if not paired or not headline:
+        return None
+    rows = []
+    for key, entry in paired.get("per_method", {}).items():
+        low, high = entry.get("paired_ci", [None, None])
+        rows.append({
+            "method": METHOD_LABELS.get(key, key),
+            "IoU": entry.get("paired_mean"),
+            "low": low,
+            "high": high,
+            "learned": key in ("resnet50", "maxvit"),
+        })
+    table = pd.DataFrame(rows).sort_values("IoU").reset_index(drop=True)
+    return {
+        "table": table,
+        "n_common": paired.get("n_chips_common"),
+        "n_total": paired.get("n_chips_total"),
+        "differences": paired.get("paired_differences", {}),
+        "source_iou": {
+            arm: info.get("val_per_chip_iou")
+            for arm, info in headline.get("checkpoints", {}).items()
+        },
+    }
+
+
+def rq2_curves() -> pd.DataFrame | None:
+    """RQ2 (#24). One row per arm and subset size, with the spread across seeds."""
+    rows = []
+    for arm, directory in RQ2_DIRS.items():
+        curve = read_json(directory / "curve.json")
+        if not curve:
+            continue
+        for size, point in curve.get("summary", {}).items():
+            rows.append({
+                "model": METHOD_LABELS.get(arm, arm),
+                "n": int(size),
+                "mean": point.get("mean"),
+                "std": point.get("std", 0.0),
+                "n_seeds": point.get("n_seeds"),
+            })
+    if not rows:
+        return None
+    frame = pd.DataFrame(rows)
+    frame["lo"] = frame["mean"] - frame["std"]
+    frame["hi"] = frame["mean"] + frame["std"]
+    return frame.sort_values(["model", "n"]).reset_index(drop=True)
+
+
+def polarisation_results() -> dict | None:
+    """RQ3 (#23). Retrained-seed means for the CNN arm, from summary.json.
+
+    summary.json covers the three retrained ResNet50 seeds. The published
+    seed0 checkpoints of both arms are compared in the findings document,
+    which the page links rather than parses.
+    """
+    summary = read_json(REPORTS / "polarisation_ablation" / "summary.json")
+    if not summary:
+        return None
+    test = summary.get("summary", {}).get("test", {})
+    iou = test.get("iou", {})
+    if not iou:
+        return None
+    order = ["identity", "swap", "co_only", "cross_only"]
+    labels = {"identity": "identity (VV, VH)", "swap": "swap (VH, VV)",
+              "co_only": "co-pol only (VV, VV)", "cross_only": "cross-pol only (VH, VH)"}
+    rows = [{"arrangement": labels[k], "IoU": iou[k]["mean"],
+             "drop vs identity": test.get("drop", {}).get(k, {}).get("mean")}
+            for k in order if k in iou]
+    return {
+        "table": pd.DataFrame(rows),
+        "n_checkpoints": test.get("n_checkpoints"),
+        "has_finding_doc": POLARISATION_FINDING.exists(),
+    }
+
+
+def class2_diagnostic() -> dict | None:
+    """What the models do with the label class that is never scored."""
+    return read_json(REPORTS / "class2_diagnostic" / "class2_diagnostic.json")
+
+
+def label_water_fractions() -> dict[str, float]:
+    """Water share of each labelled chip, over the pixels that can be scored.
+
+    Pixels flagged suspected flooded vegetation (2) or unusable (-1) are left
+    out of both the numerator and the denominator, matching how the metrics
+    treat them.
+    """
+    fractions: dict[str, float] = {}
+    for mask in sorted(LABEL_MASKS.glob("*_label.tif")):
+        chip_id = mask.name[: -len("_label.tif")]
+        try:
+            with rasterio.open(mask) as src:
+                y = src.read(1)
+        except OSError:
+            continue
+        scorable = int(((y == 0) | (y == 1)).sum())
+        if scorable:
+            fractions[chip_id] = float((y == 1).sum()) / scorable
+    return fractions

@@ -30,10 +30,20 @@ class Predictor:
     path: str | None = None
 
 
+def checkpoint_label(path: Path) -> str:
+    """Name a checkpoint by its run directory, not just its seed directory.
+
+    Checkpoints are stored as runs/<run>/<seed>/best.pt, so the seed directory
+    alone is "seed0" for every arm and cannot tell them apart.
+    """
+    parts = [p for p in (path.parent.parent.name, path.parent.name) if p not in ("", "/")]
+    return "Checkpoint · " + "/".join([*parts, path.name])
+
+
 def available_predictors(checkpoints: list[Path]) -> list[Predictor]:
     out = [Predictor(THRESHOLD_KEY, "dB threshold baseline (no model)", "threshold")]
     for p in checkpoints:
-        out.append(Predictor(str(p), f"Checkpoint · {p.parent.name}/{p.name}", "checkpoint", str(p)))
+        out.append(Predictor(str(p), checkpoint_label(p), "checkpoint", str(p)))
     return out
 
 
