@@ -23,9 +23,11 @@ The chips carry no land-cover layer, so a true land-cover breakdown is not avail
 |---|---|---|
 | Open water (recall) | 83.6% | 92.0% |
 | Non-water (false positive rate) | 1.7% | 4.6% |
-| Suspected flooded vegetation (class 2, 2.35 M pixels, not scored) | 0.3% | 1.8% |
+| Suspected flooded vegetation (class 2, 2.35 M pixels, not scored) | 0.30% | 1.97% |
 
 MaxViT finds more open water at the cost of more false positives (precision 0.921 against 0.966). Both models rarely call suspected flooded vegetation water. Because class 2 has no trusted label, this describes behaviour and is not an accuracy.
+
+The same chips also show the class is not separable on backscatter alone: suspected flooded vegetation sits at -3.45 dB in HH against dry land's -5.02 dB, 1.58 dB apart with interquartile ranges that almost entirely overlap, while water sits about 14 dB below both. The full diagnostic is in `class2_diagnostic/`.
 
 ## Error by water fraction
 

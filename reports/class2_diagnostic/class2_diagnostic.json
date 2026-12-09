@@ -1,0 +1,82 @@
+{
+  "generated_at": "2026-12-07T21:50:49.333077+00:00",
+  "chips": 55,
+  "checkpoints": {
+    "resnet50": "runs/unet_resnet50/seed0/best.pt",
+    "maxvit": "runs/unet_maxvit/seed0/best.pt"
+  },
+  "backscatter_db": {
+    "water": {
+      "HH": {
+        "n": 4359670,
+        "p25": -19.075218200683594,
+        "median": -17.809001922607422,
+        "p75": -16.320058822631836
+      },
+      "HV": {
+        "n": 4359670,
+        "p25": -23.56316566467285,
+        "median": -22.442302703857422,
+        "p75": -21.216323852539062
+      }
+    },
+    "suspected_flooded_veg": {
+      "HH": {
+        "n": 2352980,
+        "p25": -5.198969841003418,
+        "median": -3.4481425285339355,
+        "p75": -1.840985655784607
+      },
+      "HV": {
+        "n": 2352980,
+        "p25": -11.444109916687012,
+        "median": -9.975533485412598,
+        "p75": -8.639114379882812
+      }
+    },
+    "dry": {
+      "HH": {
+        "n": 7371542,
+        "p25": -6.640730857849121,
+        "median": -5.0239667892456055,
+        "p75": -3.416738271713257
+      },
+      "HV": {
+        "n": 7371542,
+        "p25": -11.84117603302002,
+        "median": -10.206303596496582,
+        "p75": -8.829230308532715
+      }
+    }
+  },
+  "share_called_water": {
+    "resnet50": {
+      "dry": 0.01718948355717162,
+      "water": 0.8355338821516307,
+      "suspected_flooded_veg": 0.003014475261158191
+    },
+    "maxvit": {
+      "dry": 0.04513166987314188,
+      "water": 0.919471198508144,
+      "suspected_flooded_veg": 0.01970989978665352
+    }
+  },
+  "pixel_counts": {
+    "resnet50": {
+      "dry_total": 7371542,
+      "dry_as_water": 126713,
+      "water_total": 4359670,
+      "water_as_water": 3642652,
+      "suspected_flooded_veg_total": 2352980,
+      "suspected_flooded_veg_as_water": 7093
+    },
+    "maxvit": {
+      "dry_total": 7371542,
+      "dry_as_water": 332690,
+      "water_total": 4359670,
+      "water_as_water": 4008591,
+      "suspected_flooded_veg_total": 2352980,
+      "suspected_flooded_veg_as_water": 46377
+    }
+  }
+}

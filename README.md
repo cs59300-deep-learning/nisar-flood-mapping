@@ -6,10 +6,10 @@
 models trained on **Sentinel-1 SAR imagery** can transfer effectively to
 the new **NISAR L-band SAR imagery**.
 
-The project measures the performance gap between the two satellite
-domains, examines differences between **open water and flooded forest**,
-and studies how much labeled NISAR data is required to adapt the model
-and recover performance.
+The project measures the difference in performance between the two
+satellite domains, and how much labelled NISAR data is required to adapt a
+source model. Results are summarised under [Results](#results) and written up
+in `reports/results_section.md`.
 
 ## Problem
 
@@ -42,10 +42,15 @@ The project follows three main phases:
 
 ### 1. Pretraining
 
-Train a **Vision Transformer** flood segmentation model (SegFormer with a
-**MiT-B4** encoder) using the **Sen1Floods11** Sentinel-1 dataset.
-Transformer-based models currently lead this benchmark (DeepSARFlood,
-2025); a U-Net is retained only as a reference baseline for comparison.
+Train two source models on the **Sen1Floods11** Sentinel-1 dataset, sharing
+one training loop and differing only in the encoder:
+
+-   **U-Net + ResNet50** — the CNN arm (#19)
+-   **U-Net + MaxViT-base** — the transformer arm (#20)
+
+Transformer encoders lead this benchmark (DeepSARFlood, 2025), so both arms are
+carried through every experiment rather than one being treated as a baseline.
+Configurations are in `configs/unet_resnet50.yaml` and `configs/unet_maxvit.yaml`.
 
 ### 2. Zero-Shot Evaluation
 
@@ -54,22 +59,21 @@ fine-tuning and measure its IoU performance.
 
 ### 3. Fine-Tuning
 
-Fine-tune the model using different amounts of labeled NISAR data:
-
--   0 chips
--   10 chips
--   25 chips
--   All available labeled chips
-
-This produces a recovery curve showing how much labeled data is required
-to close the transfer gap.
+Fine-tune both arms on 0, 5, 10, 20 and 35 labelled NISAR chips, three seeds
+per point, against a held-out 20-chip test split. Every point gets the same
+fixed budget of optimiser steps, so the curve separates "more data" from "more
+training". The subsets are nested and stratified by water fraction
+(`docs/rq2_splits.md`).
 
 ## Study Focus
 
-Performance is evaluated separately for:
-
--   **Open water**
--   **Flooded forest**
+Scoring covers **open water** only. Suspected flooded forest is labelled as a
+separate class and excluded from every metric: it cannot be confirmed from the
+radar alone, and no independent reference layer verifies it. It accounts for
+16.7% of the labelled area, so the separate open-water and flooded-forest
+comparison set out in the proposal is reported as a limitation rather than a
+result. What the models do with that class, and how little it separates from
+dry land on radiometry alone, is in `reports/class2_diagnostic/`.
 
 The project also examines polarization differences between Sentinel-1
 and NISAR as part of the analysis.
@@ -82,10 +86,10 @@ and NISAR as part of the analysis.
 -   **Study region:** Solimões--Negro confluence / Central Amazon
     floodplain
 
-A working NISAR data pipeline has been prototyped — data download, HDF5
-reading, dual-polarization processing, and initial water/land
-separability analysis (GCOV scene 023_068_D_090, 18 Jun 2026). This code
-is being cleaned up and committed to this repository.
+The NISAR data pipeline is in `src/nisar_flood/pipeline/` — data download,
+HDF5 reading, dual-polarization processing, validity masking and chipping.
+Experiments use GCOV scene 023_068_D_090, 18 Jun 2026; the eight candidate
+granules are listed in `data/granule_manifest.csv`, of which four carry HV.
 
 ## Ground Truth
 
@@ -102,16 +106,66 @@ final ground truth.
 
 ## Evaluation
 
-The primary metric is **Intersection over Union (IoU)**, measured
-separately by flood regime.
+The primary metric is **water Intersection over Union**, averaged over chips
+(`iou_water_per_chip_mean`), which is how Sen1Floods11 reports it. The split by
+flood regime set out in the proposal was not scored, for the reason given under
+[Study Focus](#study-focus).
 
-The main outputs are:
+## Results
 
--   Baseline Sentinel-1 model performance
--   Zero-shot performance on NISAR
--   Cross-satellite performance gap
--   Fine-tuning recovery curve
--   Analysis of wavelength/polarization effects
+All figures are water IoU, per-chip mean. The full write-up is in
+`reports/results_section.md`; `docs/project_status.md` tracks what is finished.
+
+**Source models on Sen1Floods11** (`reports/unet_*_seed0/`), one seed each:
+
+| model | test | Bolivia |
+|---|---|---|
+| U-Net + ResNet50 | 0.4291 | 0.4633 |
+| U-Net + MaxViT-base | 0.4434 | 0.4503 |
+
+**RQ1, zero-shot on 55 NISAR chips** (`reports/zero_shot/`), paired over the 53
+chips every method scores:
+
+| method | IoU |
+|---|---|
+| U-Net + ResNet50 | 0.6675 |
+| Otsu threshold on HH | 0.7281 |
+| U-Net + MaxViT | 0.7666 |
+| dB threshold tuned on these labels | 0.7668 |
+
+**There is no positive transfer gap.** Both models score higher on NISAR than on
+their own Sentinel-1 test split. The NISAR chips are about 38% water against
+12.5% in Sen1Floods11, so the scene is likely easier; the two numbers are not
+comparable, and this should not be read as NISAR being easy. A plain threshold
+matches the best model, so a deep model is not required for open water here.
+
+**RQ2, fine-tuning curve on 20 held-out chips**
+(`reports/rq2_finetune_resnet50/`, `reports/rq2_finetune_maxvit/`):
+
+| NISAR chips | ResNet50 | MaxViT |
+|---|---|---|
+| 0 | 0.6326 | 0.7086 |
+| 5 | 0.7117 | 0.7120 |
+| 10 | 0.7086 | 0.7154 |
+| 20 | 0.7169 | 0.7389 |
+| 35 | 0.7285 | 0.7457 |
+
+Five chips recover 83% of the CNN's total gain. The transformer leads with no
+NISAR data at all, the arms meet at five chips, and the transformer pulls ahead
+again from twenty, at roughly five times the compute.
+
+**RQ3, polarisation** (`docs/findings/rq3_polarisation_ablation.md`): feeding a
+VV/VH model its channels swapped costs 0.2992 of test IoU, so the models do
+depend on polarisation identity. Fed co-pol in both slots, MaxViT keeps 73% of
+its IoU where ResNet50 keeps 35% — a candidate mechanism for the transformer's
+zero-shot lead, since NISAR is HH/HV and only four of the eight granules carry
+HV. The swap is harsher than the real VV-to-HH change, and with no positive gap
+to divide, no share of a NISAR loss is attributed to polarisation.
+
+**Reference points.** A terrain-only rule using river stage and HAND, with no
+radar at all, reaches 0.4318 on the same chips (0.5516 at its best possible
+threshold). Agreement between the four human labellers averaged 0.827, which is
+the ceiling any model is measured against.
 
 ## Expected Deliverables
 
