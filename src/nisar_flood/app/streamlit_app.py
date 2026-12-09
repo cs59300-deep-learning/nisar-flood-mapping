@@ -15,7 +15,7 @@ if _SRC not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-from nisar_flood.app import views  # noqa: E402
+from nisar_flood.app import tour, views  # noqa: E402
 
 st.set_page_config(page_title="NISAR Flood Mapper", page_icon="🌊", layout="wide",
                    initial_sidebar_state="expanded")
@@ -28,8 +28,15 @@ st.markdown("""
          font-size:.92rem}
 section[data-testid="stSidebar"] h5{margin-top:.6rem;color:#8fb3c0;font-size:.8rem;letter-spacing:.06em;
          text-transform:uppercase}
+.tour-tag{color:inherit;opacity:.6;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;
+         font-weight:600;margin-bottom:.2rem}
 </style>
 """, unsafe_allow_html=True)
+
+# The tour writes the sidebar widgets' session-state keys, which Streamlit
+# only accepts before those widgets are built.
+tour.autostart()
+tour.apply_pending()
 
 PAGES = {
     "Flood Map": ("🌊", True),
@@ -43,10 +50,13 @@ st.sidebar.markdown("### NISAR Flood Mapper")
 st.sidebar.caption("CS 59300 · Sentinel-1 → NISAR transfer")
 page = st.sidebar.radio("Navigate", list(PAGES), format_func=lambda p: f"{PAGES[p][0]}  {p}",
                         key="page", label_visibility="collapsed")
+tour.sidebar_button()
 st.sidebar.divider()
 
 needs_chip = PAGES[page][1] or page == "Transfer Results"
 sel = views.sidebar_controls() if needs_chip else None
+
+tour.bar()
 
 # Each branch is a statement, not a bare conditional expression: Streamlit's
 # magic display renders the value of a bare expression, which printed the
