@@ -8,6 +8,7 @@
     nisar-flood make-chips   --granule data/raw/NISAR_..._001.h5 --granule-id N023_20260618
     nisar-flood label-init   --chips data/chips --out data/labels/annotations
     nisar-flood label-export --chips data/chips --annotations data/labels/annotations
+    nisar-flood app          [--port 8501]
 """
 import argparse
 
@@ -72,6 +73,9 @@ def main():
     le.add_argument("--annotations", required=True)
     le.add_argument("--out", default="data/labels/masks")
 
+    ap = sub.add_parser("app", help="launch the Streamlit demo app (#32)")
+    ap.add_argument("--port", type=int, default=8501)
+
     args = p.parse_args()
 
     if args.command in ("download", "check"):
@@ -85,6 +89,13 @@ def main():
     elif args.command == "evaluate":
         from .training.evaluate import evaluate
         evaluate(args.checkpoint, tuple(args.splits), args.root)
+    elif args.command == "app":
+        import subprocess
+        import sys
+        from pathlib import Path
+        script = Path(__file__).parent / "app" / "streamlit_app.py"
+        sys.exit(subprocess.call([sys.executable, "-m", "streamlit", "run", str(script),
+                                  "--server.port", str(args.port)]))
     elif args.command == "polarisation-ablation":
         from .experiments.polarisation_ablation import run
         run(args.checkpoint, tuple(args.splits), args.root, args.nisar_iou, args.out, args.n_boot)
