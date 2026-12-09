@@ -48,6 +48,6 @@ def summary_text(*, chip_id: str, date: str, model: str, settings: str, polarisa
         lines.append(f"Water IoU:       {iou:.3f} against {reference}")
     lines += ["",
               "Caveats: PROVISIONAL NISAR product; model trained on Sentinel-1 (C-band) and applied",
-              "zero-shot unless stated; flooded forest under canopy may be missed. Not an",
+              "zero-shot unless stated; open water only, flooded forest not evaluated. Not an",
               "operational flood warning."]
     return "\n".join(lines) + "\n"

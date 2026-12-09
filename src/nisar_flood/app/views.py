@@ -169,7 +169,7 @@ def flood_map(sel: Selection):
                 "benchmark the models have to beat.", icon="ℹ️")
     else:
         st.warning("**Zero-shot.** The model was trained on Sentinel-1 (C-band) and has never seen NISAR. "
-                   "Flooded forest under the canopy may be missed.", icon="⚠️")
+                   "Scores cover open water only; flooded forest was not evaluated.", icon="⚠️")
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
@@ -454,9 +454,9 @@ def transfer_results(sel: Selection | None):
                 width="stretch")
             with st.expander("Per-chip table"):
                 st.dataframe(df, hide_index=True, width="stretch")
-    st.caption("This scores open and flooded water together. A split by regime (open water vs flooded forest) "
-               "needs regime labels, which the gold set deliberately does not assign: flooded vegetation is "
-               "flagged and never scored.")
+    st.caption("This scores open water only. Pixels flagged as suspected flooded vegetation are excluded, "
+               "because nothing independent of this radar image confirms them, so flooded forest is not "
+               "measured here.")
 
 
 # =========================================================================== page 4
@@ -548,13 +548,14 @@ Instructor Dr. Zesheng Chen · Varun Teja Chundru, Nidhi Musale, Yashada Ajit Te
         st.write("Sentinel-1 is **C-band** (~5.6 cm): it bounces off the canopy, so flooded forest looks like dry "
                  "forest. NISAR is **L-band** (~24 cm): it should reach the water under the trees and double-bounce "
                  "off trunks, making flooded forest *bright*. That premise chose the study area.  \n\n"
-                 "It did not hold here. Pixels labelled suspected flooded vegetation sit only **1.58 dB** above "
-                 "dry land in HH, with overlapping spreads, and both models call them dry. There is also **no "
-                 "positive transfer gap**: both arms score higher on NISAR than on their own Sentinel-1 test "
-                 "split, on a scene that is about 38% water against 12.5%.")
+                 "We could not test it. Flooded vegetation was flagged by hand from this same radar image, "
+                 "with no independent reference to confirm it, so it was never scored and the premise is "
+                 "still open. On **open water** there was no positive transfer gap: both arms score higher on "
+                 "NISAR than on their own Sentinel-1 test split, on a scene that is about 38% water against "
+                 "12.5%.")
     with b.container(border=True):
         st.markdown("#### The three questions")
-        st.write("**RQ1** How big is the zero-shot gap? *(Answered: there is none — see Transfer Results.)*  \n"
+        st.write("**RQ1** How big is the zero-shot gap? *(For open water: none — see Transfer Results.)*  \n"
                  "**RQ2** How many labelled NISAR chips are needed (0 / 5 / 10 / 20 / 35)?  \n"
                  "**RQ3** How much is wavelength, and how much polarisation (VV/VH vs HH/HV)?  \n\n"
                  "RQ1 was posed for open water *and* flooded forest separately. Only open water was scored: "
@@ -572,7 +573,7 @@ Instructor Dr. Zesheng Chen · Varun Teja Chundru, Nidhi Musale, Yashada Ajit Te
     st.markdown("#### Limitations, stated up front")
     st.markdown("""
 - NISAR granules are **PROVISIONAL** products; values may change on reprocessing.
-- Hand labels under the canopy are noisy; annotators agree at 0.827 IoU, which caps any score.
+- Hand labels are not ground truth; annotators agree with each other at 0.827 water IoU.
 - Sen1Floods11 is σ⁰ and NISAR GCOV is γ⁰, the source model saw VV/VH while NISAR gives HH/HV, and the region
   changes too. The two sets of scores are **not comparable**, which is why no gap is quoted.
 - RQ2 splits are stratified by water fraction but **not spatially blocked**. Chips are 512 px at stride 400, so

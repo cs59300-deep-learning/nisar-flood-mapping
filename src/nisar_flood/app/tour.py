@@ -103,8 +103,8 @@ STEPS: list[Step] = [
         title="Measured against people, not satellites",
         body="Every number above is measured against 55 chips labelled by hand, because no satellite "
              "can see under a canopy to check.\n\n"
-             "Two people labelling the same scene agree at **0.827 IoU** — so no model can meaningfully "
-             "score above that. The curve is the Manaus river gauge with the eight NISAR passes marked.",
+             "Our labellers agree with each other at **0.827 water IoU**, a reminder that the answer "
+             "key itself isn't perfect. The curve is the Manaus river gauge with the eight NISAR passes marked.",
     ),
     Step(
         page="About",
@@ -113,8 +113,8 @@ STEPS: list[Step] = [
         title="What this is not",
         body="The limitations are set out in full on this page and they matter: the NISAR products are "
              "provisional, the chips overlap so the RQ2 curve is optimistic and its intervals too "
-             "narrow, and the flooded-vegetation class is excluded from every metric because radar "
-             "alone cannot confirm it.\n\n"
+             "narrow, and flooded forest was never scored — it is flagged in the labels but nothing "
+             "independent confirms it, so every result here is about open water.\n\n"
              "This is a research demo, not a flood warning. **Have a look around.**",
     ),
 ]
