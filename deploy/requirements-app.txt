@@ -1,0 +1,17 @@
+# Runtime dependencies for the NISAR Flood Mapper container.
+# Trimmed to what src/nisar_flood/app and the modules it imports actually use:
+# the training, labelling and ground-truth stacks are not installed.
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+streamlit>=1.32
+altair>=5.0
+numpy>=1.26,<2.1
+pandas>=2.1
+rasterio>=1.3
+matplotlib>=3.8
+folium>=0.15
+streamlit-folium>=0.19
+torch>=2.2
+segmentation-models-pytorch>=0.3.3
+timm>=0.9.16
+pyyaml>=6.0
