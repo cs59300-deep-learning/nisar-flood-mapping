@@ -54,7 +54,7 @@ One seed each. A gap of about 0.01 is within noise, so these two are not meaning
 - A plain Otsu threshold beats the CNN.
 - The tuned threshold and MaxViT are level (difference 0.0001). The threshold was chosen on these labels, so it is an optimistic bound.
 - There is no transfer gap. The NISAR chips hold about 38% water against 12.5% in Sen1Floods11, so they are probably easier. These scores are not comparable with the Sen1Floods11 ones.
-- Open water vs flooded vegetation cannot be scored, because flooded vegetation has no verified labels. A class-2 diagnostic is reported instead: MaxViT calls 1.8% of those pixels water, ResNet50 0.3%.
+- Open water vs flooded vegetation cannot be scored, because flooded vegetation has no verified labels. A class-2 diagnostic is reported instead (`reports/class2_diagnostic/`): MaxViT calls 1.97% of those pixels water, ResNet50 0.30%. Those pixels also sit only 1.58 dB brighter than dry land in HH, with overlapping spreads, so the class is not separable on radiometry alone either.
 
 ### RQ2: fine-tuning curve, 20 held-out test chips (`feat/24-rq2-splits`)
 
@@ -87,17 +87,23 @@ Swapping the two input channels on Sentinel-1 test chips cuts IoU from 0.406 to 
 - **No flooded-vegetation score**, although it is a stated aim of the project.
 - **Small evaluation sets:** 55 chips for RQ1, 20 for RQ2, five for labeller agreement.
 
-## Out-of-date documents to fix
+## Out-of-date documents
 
-- `README.md` still describes SegFormer with a MiT-B4 encoder as the primary model. The project uses U-Net with ResNet50 and MaxViT.
-- `docs/methods.md` on `main` is still the early draft with five open decisions (primary model, channel mapping, shared dB window and others) and was never frozen or tagged. Several of them are decided by now.
-- `reports/README.md` and `docs/README.md` do not list the newer reports and evidence files.
-- The RQ2 and RQ3 reports are referenced from `reports/zero_shot/README.md` but do not exist on `main` until their branches merge.
+All four items below are resolved as of 6 Dec 2026.
+
+- ~~`README.md` still describes SegFormer with a MiT-B4 encoder as the primary model.~~ Rewritten around the two U-Net arms, with the fine-tuning sizes, the metric and a results summary corrected to what was run.
+- ~~`docs/methods.md` is still the early draft with five open decisions.~~ Frozen. All five decisions are resolved against the code that implements them, and the eight places where the executed protocol differs from the draft are marked **Deviation**.
+- ~~`reports/README.md` and `docs/README.md` do not list the newer reports and evidence files.~~ Both indexes rewritten.
+- ~~The RQ2 and RQ3 reports are referenced from `reports/zero_shot/README.md` but do not exist on `main`.~~ Both branches merged (#77, #80).
+
+The class-2 diagnostic quoted above was the last traceability gap and is now closed: `scripts/class2_diagnostic.py` recomputes it from the committed chips and both published checkpoints, with the figures in `reports/class2_diagnostic/`. Recomputing corrected MaxViT's share from 1.8% to 1.97%; ResNet50's 0.30% was right.
 
 ## Next steps
 
-1. Merge the RQ2 (#24) and RQ3 (#23) branches.
-2. Train more seeds of the source models and rerun RQ1 with the checkpoint rule fixed first.
-3. Decide how flooded vegetation is reported, and check the labels on the lowest-scoring chips.
+1. Merge the demo app (#82, approved) and rehearse it end to end twice, which is what #38 asks for. The app files are still 0 bytes on `main`; #82 fills them with the Streamlit pages, GeoTIFF export and comparison view that close #32 and #33.
+2. Train more seeds of the source models and rerun RQ1 with the checkpoint rule fixed first. One seed per arm means the 0.014 difference between them on Sen1Floods11 is not interpretable.
+3. Check the labels on the lowest-scoring chips, starting with `005600_014000`, which carries large labelled water with no dark return in HH.
 4. Decide the channel-1 fill and evaluate the four HH-only granules as a sensitivity check.
-5. Update `README.md` and `docs/methods.md`, then write the final report and presentation.
+5. Write the final report and presentation. The protocol, the deviations and the limitations to state are in `methods.md`; the figures are in `reports/`.
+
+Done since the last revision: RQ2 (#24) and RQ3 (#23) merged (#77, #80); `README.md` and `methods.md` brought in line with what was run and the protocol frozen; flooded vegetation settled as a reported diagnostic rather than a score.
